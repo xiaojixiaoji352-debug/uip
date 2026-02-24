@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>狗頭逃脫 · 單機簡化版</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;user-select:none;}
+        body{background:#111;min-height:100vh;display:flex;justify-content:center;align-items:center;font-family:system-ui,sans-serif;}
+        .game-wrapper{background:#1b1b1b;border-radius:40px;padding:20px;border:3px solid #f90;box-shadow:0 20px 40px #000;}
+        canvas{display:block;margin:0 auto;border-radius:30px;background:#2a3f4a;cursor:crosshair;width:100%;max-width:400px;height:auto;}
+        .hud{display:flex;justify-content:space-between;align-items:center;margin:15px 10px 5px;color:#f90;}
+        .score{font-size:1.3rem;}
+        .restart-btn{background:#f90;border:none;border-radius:30px;padding:8px 20px;color:#111;font-weight:600;cursor:pointer;}
+        .restart-btn:hover{background:#ffaa33;}
+        .footer{color:#888;font-size:0.7rem;text-align:center;margin-top:10px;}
+        .contact-bar{display:flex;gap:8px;justify-content:center;margin:8px 0;flex-wrap:wrap;}
+        .contact-btn{background:#262626;border:1px solid #f90;border-radius:20px;padding:4px 8px;font-size:0.6rem;color:#fff;cursor:pointer;}
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <div class="hud">
+        <div class="score">🦴 得分 <span id="scoreValue">0</span></div>
+        <button class="restart-btn" id="restartBtn">🔄 重來</button>
+    </div>
+    
+    <!-- 聯繫方式 -->
+    <div class="contact-bar">
+        <span class="contact-btn" onclick="copyText('shabisehaizi@outlook.com')">📧 郵箱1</span>
+        <span class="contact-btn" onclick="copyText('malaoshi8847@outlook.com')">📧 郵箱2</span>
+        <span class="contact-btn" onclick="copyText('956ad137274e55b1c8bbdad06581a623d6c29b2c')">📱 Jami</span>
+        <span class="contact-btn" onclick="copyText('4722038166')">💬 Zangi</span>
+    </div>
+    
+    <div class="footer">←→ 移動狗頭 · 躲避紅點 · 撿骨頭得分</div>
+</div>
+
+<script>
+// 超級簡單的逃離遊戲 (類似逃離鴨克夫)
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreSpan = document.getElementById('scoreValue');
+
+// 遊戲參數
+let score = 0;
+let gameOver = false;
+
+// 玩家 (狗頭)
+let player = {
+    x: 200,
+    y: 200,
+    radius: 15,
+    speed: 4
+};
+
+// 敵人 (紅點)
+let enemies = [];
+const ENEMY_COUNT = 5;
+
+// 骨頭 (得分道具)
+let bones = [];
+const BONE_COUNT = 3;
+
+// 鍵盤控制
+let keys = {};
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+// 初始化
+function init() {
+    score = 0;
+    gameOver = false;
+    player.x = 200;
+    player.y = 200;
+    
+    // 初始化敵人
+    enemies = [];
+    for (let i = 0; i < ENEMY_COUNT; i++) {
+        enemies.push({
+            x: Math.random() * 380 + 10,
+            y: Math.random() * 380 + 10,
+            radius: 10,
+            speedX: (Math.random() - 0.5) * 2,
+            speedY: (Math.random() - 0.5) * 2
+        });
+    }
+    
+    // 初始化骨頭
+    bones = [];
+    for (let i = 0; i < BONE_COUNT; i++) {
+        bones.push({
+            x: Math.random() * 380 + 10,
+            y: Math.random() * 380 + 10,
+            radius: 8
+        });
+    }
+    
+    scoreSpan.innerText = score;
+}
+
+// 玩家移動
+function movePlayer() {
+    if (gameOver) return;
+    
+    if (keys['ArrowLeft'] || keys['a']) player.x -= player.speed;
+    if (keys['ArrowRight'] || keys['d']) player.x += player.speed;
+    if (keys['ArrowUp'] || keys['w']) player.y -= player.speed;
+    if (keys['ArrowDown'] || keys['s']) player.y += player.speed;
+    
+    // 邊界限制
+    player.x = Math.max(player.radius, Math.min(400 - player.radius, player.x));
+    player.y = Math.max(player.radius, Math.min(400 - player.radius, player.y));
+}
+
+// 更新敵人
+function moveEnemies() {
+    for (let e of enemies) {
+        e.x += e.speedX;
+        e.y += e.speedY;
+        
+        // 邊界反彈
+        if (e.x < e.radius || e.x > 400 - e.radius) e.speedX *= -1;
+        if (e.y < e.radius || e.y > 400 - e.radius) e.speedY *= -1;
+    }
+}
+
+// 碰撞檢測
+function checkCollisions() {
+    if (gameOver) return;
+    
+    // 敵人碰撞 (遊戲結束)
+    for (let e of enemies) {
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < player.radius + e.radius) {
+            gameOver = true;
+            break;
+        }
+    }
+    
+    // 骨頭碰撞 (得分)
+    for (let i = bones.length - 1; i >= 0; i--) {
+        const b = bones[i];
+        const dx = player.x - b.x;
+        const dy = player.y - b.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < player.radius + b.radius) {
+            bones.splice(i, 1);
+            score++;
+            scoreSpan.innerText = score;
+            
+            // 生成新骨頭
+            bones.push({
+                x: Math.random() * 380 + 10,
+                y: Math.random() * 380 + 10,
+                radius: 8
+            });
+        }
+    }
+}
+
+// 繪製遊戲
+function draw() {
+    ctx.clearRect(0, 0, 400, 400);
+    
+    // 畫網格 (裝飾)
+    ctx.strokeStyle = '#3f6f8a';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 400; i += 40) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 400);
+        ctx.strokeStyle = '#3a5f7a';
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(400, i);
+        ctx.stroke();
+    }
+    
+    // 畫骨頭
+    for (let b of bones) {
+        ctx.fillStyle = '#f0d8b0';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = '#d2a679';
+        ctx.beginPath();
+        ctx.arc(b.x-3, b.y-2, 3, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(b.x+3, b.y-2, 3, 0, Math.PI*2);
+        ctx.fill();
+    }
+    
+    // 畫敵人 (紅點)
+    for (let e of enemies) {
+        ctx.fillStyle = '#ff4444';
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2);
+        ctx.fill();
+        
+        // 眼睛
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(e.x-3, e.y-3, 2, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(e.x+3, e.y-3, 2, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(e.x-4, e.y-4, 1, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(e.x+2, e.y-4, 1, 0, Math.PI*2);
+        ctx.fill();
+    }
+    
+    // 畫玩家 (狗頭)
+    ctx.fillStyle = '#b58b5d';
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2);
+    ctx.fill();
+    
+    // 耳朵
+    ctx.fillStyle = '#8b5a2b';
+    ctx.beginPath();
+    ctx.ellipse(player.x-8, player.y-12, 6, 8, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(player.x+8, player.y-12, 6, 8, 0, 0, Math.PI*2);
+    ctx.fill();
+    
+    // 眼睛
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(player.x-5, player.y-3, 3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(player.x+5, player.y-3, 3, 0, Math.PI*2);
+    ctx.fill();
+    
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(player.x-6, player.y-4, 1.5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(player.x+4, player.y-4, 1.5, 0, Math.PI*2);
+    ctx.fill();
+    
+    // 鼻子
+    ctx.fillStyle = '#5a3a1a';
+    ctx.beginPath();
+    ctx.arc(player.x, player.y+2, 3, 0, Math.PI*2);
+    ctx.fill();
+    
+    // 遊戲結束畫面
+    if (gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(0, 0, 400, 400);
+        ctx.fillStyle = '#f90';
+        ctx.font = 'bold 24px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('GAME OVER', 200, 200);
+        ctx.font = '14px system-ui';
+        ctx.fillText('點「重來」繼續', 200, 250);
+    }
+}
+
+// 遊戲循環
+function gameLoop() {
+    if (!gameOver) {
+        movePlayer();
+        moveEnemies();
+        checkCollisions();
+    }
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// 複製功能
+window.copyText = function(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        alert('✅ 已複製');
+    }).catch(() => {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        alert('✅ 已複製');
+    });
+};
+
+// 重啟按鈕
+document.getElementById('restartBtn').addEventListener('click', () => {
+    init();
+});
+
+// 移動端觸控支持 (簡單版)
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    const scale = canvas.width / rect.width;
+    const x = (touch.clientX - rect.left) * scale;
+    const y = (touch.clientY - rect.top) * scale;
+    
+    // 邊界限制
+    player.x = Math.max(player.radius, Math.min(400 - player.radius, x));
+    player.y = Math.max(player.radius, Math.min(400 - player.radius, y));
+}, {passive: false});
+
+// 開始遊戲
+init();
+gameLoop();
+</script>
+</body>
+</html>

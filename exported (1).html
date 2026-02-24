@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>狗頭樂園 · 搖桿版</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,sans-serif;}
+body{background:#111;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:8px;}
+.game-wrapper{width:100%;max-width:450px;background:#1b1b1b;border-radius:48px;padding:20px;border:3px solid #f90;box-shadow:0 20px 40px #000;}
+
+/* 開場動畫全屏覆蓋層 */
+#splashScreen{position:fixed;top:0;left:0;width:100%;height:100%;background:#111;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:100;animation:fadeOut 1s ease 2.5s forwards;pointer-events:none;}
+.splash-logo{width:150px;height:150px;border-radius:50%;border:6px solid #f90;background:#b58b5d;display:flex;justify-content:center;align-items:center;animation:bounceIn 0.6s cubic-bezier(0.68,-0.55,0.27,1.55);}
+.splash-logo svg{width:120px;height:120px;}
+.splash-text{color:#f90;font-size:2rem;font-weight:bold;margin-top:20px;animation:glow 1.5s infinite;}
+@keyframes bounceIn{0%{transform:scale(0);opacity:0;}60%{transform:scale(1.1);}100%{transform:scale(1);opacity:1;}}
+@keyframes glow{0%{text-shadow:0 0 5px #f90;}50%{text-shadow:0 0 20px #ffaa33;}100%{text-shadow:0 0 5px #f90;}}
+@keyframes fadeOut{0%{opacity:1;}99%{opacity:0;pointer-events:none;}100%{opacity:0;display:none;}}
+
+/* 遊戲主界面 */
+.game-card{width:100%;text-align:center;}
+.logo-small{width:60px;height:60px;border-radius:30px;border:2px solid #f90;margin-bottom:8px;}
+h2{font-size:2rem;background:linear-gradient(45deg,#f90,#ffaa33);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:5px 0;}
+
+.canvas-container{position:relative;width:100%;aspect-ratio:1/1;margin:10px 0;border-radius:40px;overflow:hidden;border:3px solid #f90;background:#1e2a3a;}
+canvas{width:100%;height:100%;display:block;touch-action:none;}
+
+/* 搖桿區域 + 分數 */
+.control-panel{display:flex;align-items:center;justify-content:space-between;margin-top:15px;gap:10px;}
+.joystick-area{width:110px;height:110px;background:#2a2a2a;border-radius:60px;border:3px solid #f90;display:flex;justify-content:center;align-items:center;position:relative;touch-action:none;}
+.joystick-knob{width:50px;height:50px;background:#f90;border-radius:30px;box-shadow:0 0 15px #ffaa33;transition:transform 0.02s;will-change:transform;}
+.score-box{background:#262626;border-radius:40px;padding:10px 25px;border:2px solid #f90;}
+.score-label{color:#f90;font-size:0.8rem;}
+.score-value{color:white;font-size:2rem;font-weight:bold;line-height:1;}
+
+.social{display:flex;gap:12px;justify-content:center;margin:20px 0;flex-wrap:wrap;}
+.social a{color:#fff;text-decoration:none;font-size:1.3rem;width:45px;height:45px;display:flex;align-items:center;justify-content:center;border-radius:25px;}
+.discord{background:#5865F2;}
+.facebook{background:#1877F2;}
+.twitter{background:#1DA1F2;}
+.tiktok{background:#000;border:1px solid #333;}
+.instagram{background:#d62976;}
+
+.contact{background:#262626;border-radius:30px;padding:15px;margin-top:15px;border:1px solid #3f3f3f;}
+.contact-item{display:flex;align-items:center;justify-content:space-between;padding:8px;border-bottom:1px solid #3f3f3f;font-size:0.7rem;}
+.contact-item:last-child{border-bottom:none;}
+.contact-label{color:#f90;}
+.contact-value{font-family:monospace;color:#fff;font-size:0.6rem;word-break:break-all;}
+.copy-btn{background:#3f3f3f;border:none;border-radius:12px;padding:2px 8px;color:#fff;font-size:0.6rem;margin-left:5px;}
+.footer{color:#666;font-size:0.6rem;text-align:center;margin-top:10px;}
+.lang-badge{background:#2a2a2a;color:#f90;border-radius:12px;padding:2px 8px;display:inline-block;}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+
+<!-- 開場動畫層 (2.5秒後淡出) -->
+<div id="splashScreen">
+    <div class="splash-logo">
+        <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="45" fill="#b58b5d"/>
+            <circle cx="30" cy="40" r="8" fill="white"/>
+            <circle cx="70" cy="40" r="8" fill="white"/>
+            <circle cx="35" cy="42" r="3" fill="black"/>
+            <circle cx="65" cy="42" r="3" fill="black"/>
+            <ellipse cx="50" cy="65" rx="20" ry="12" fill="#8b5a2b"/>
+        </svg>
+    </div>
+    <div class="splash-text">DOGHEAD</div>
+</div>
+
+<div class="game-wrapper">
+<div class="game-card">
+
+<!-- 小Logo + 標題 -->
+<img class="logo-small" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23b58b5d' /%3E%3Ccircle cx='30' cy='40' r='8' fill='white' /%3E%3Ccircle cx='70' cy='40' r='8' fill='white' /%3E%3Ccircle cx='35' cy='42' r='3' fill='black' /%3E%3Ccircle cx='65' cy='42' r='3' fill='black' /%3E%3Cellipse cx='50' cy='65' rx='20' ry='12' fill='%23955f3d' /%3E%3C/svg%3E">
+<h2>狗頭搖桿</h2>
+
+<!-- 遊戲畫布 -->
+<div class="canvas-container">
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+</div>
+
+<!-- 搖桿 + 分數 -->
+<div class="control-panel">
+    <div class="joystick-area" id="joystickArea">
+        <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+    <div class="score-box">
+        <div class="score-label">得分</div>
+        <div class="score-value" id="scoreDisplay">0</div>
+    </div>
+</div>
+
+<!-- 社交圖標 (連結) -->
+<div class="social">
+<a class="discord" href="https://discord.gg/uBtnz77yQ" target="_blank"><i class="fab fa-discord"></i></a>
+<a class="facebook" href="https://www.facebook.com/share/1AdBB8srCu/" target="_blank"><i class="fab fa-facebook-f"></i></a>
+<a class="twitter" href="https://x.com/momo23256300" target="_blank"><i class="fab fa-twitter"></i></a>
+<a class="tiktok" href="#" target="_blank"><i class="fab fa-tiktok"></i></a>
+<a class="instagram" href="https://www.instagram.com/invites/contact/?utm_source=ig_contact_invite&utm_medium=copy_link&utm_content=10vkpvjn" target="_blank"><i class="fab fa-instagram"></i></a>
+</div>
+
+<!-- 聯絡方式 -->
+<div class="contact">
+<div style="color:#f90; margin-bottom:8px;">📬 聯絡我們</div>
+<div class="contact-item"><span class="contact-label">Jami</span><span class="contact-value">956ad13727...c29b2c</span><button class="copy-btn" onclick="navigator.clipboard.writeText('956ad137274e55b1c8bbdad06581a623d6c29b2c')">複製</button></div>
+<div class="contact-item"><span class="contact-label">Zangi</span><span class="contact-value">4722038166</span><button class="copy-btn" onclick="navigator.clipboard.writeText('4722038166')">複製</button></div>
+<div class="contact-item"><span class="contact-label">Email1</span><span class="contact-value">shabisehaizi@outlook.com</span><button class="copy-btn" onclick="navigator.clipboard.writeText('shabisehaizi@outlook.com')">複製</button></div>
+<div class="contact-item"><span class="contact-label">Email2</span><span class="contact-value">malaoshi8847@outlook.com</span><button class="copy-btn" onclick="navigator.clipboard.writeText('malaoshi8847@outlook.com')">複製</button></div>
+</div>
+
+<div class="footer"><span class="lang-badge">繁中/EN</span> © 狗頭搖桿 · 觸控移動</div>
+
+</div>
+</div>
+
+<script>
+(function() {
+    // ---------- 開場動畫自動淡出 (CSS已處理) ----------
+
+    // ---------- 遊戲參數 ----------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreSpan = document.getElementById('scoreDisplay');
+
+    let score = 0;
+    let gameOver = false;
+    let gameStarted = false;  // 開場動畫結束後才真正開始
+
+    // 狗頭 (玩家) 初始位置
+    let dog = { x: 200, y: 330, width: 50, height: 35 };
+
+    // 骨頭陣列
+    let bones = [];
+
+    // 搖桿變量
+    let stickActive = false;
+    let stickVec = { x: 0, y: 0 };       // -1..1
+    const maxStickDist = 35;              // 搖桿最大偏移半徑
+
+    const joystickArea = document.getElementById('joystickArea');
+    const knob = document.getElementById('joystickKnob');
+    const rect = joystickArea.getBoundingClientRect();
+
+    // ---------- 搖桿事件 (觸控/滑鼠) ----------
+    function handleStart(e) {
+        e.preventDefault();
+        stickActive = true;
+    }
+    function handleMove(e) {
+        if (!stickActive) return;
+        e.preventDefault();
+        let clientX, clientY;
+        if (e.touches) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+        const areaRect = joystickArea.getBoundingClientRect();
+        const centerX = areaRect.left + areaRect.width/2;
+        const centerY = areaRect.top + areaRect.height/2;
+        let dx = clientX - centerX;
+        let dy = clientY - centerY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist > maxStickDist) {
+            dx = (dx / dist) * maxStickDist;
+            dy = (dy / dist) * maxStickDist;
+        }
+        // 更新搖桿knob位置 (transform)
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        // 歸一化向量 (-1..1)
+        stickVec.x = dx / maxStickDist;
+        stickVec.y = dy / maxStickDist;
+    }
+    function handleEnd(e) {
+        e.preventDefault();
+        stickActive = false;
+        stickVec.x = 0;
+        stickVec.y = 0;
+        knob.style.transform = `translate(0px, 0px)`;
+    }
+
+    joystickArea.addEventListener('touchstart', handleStart, {passive:false});
+    joystickArea.addEventListener('touchmove', handleMove, {passive:false});
+    joystickArea.addEventListener('touchend', handleEnd);
+    joystickArea.addEventListener('touchcancel', handleEnd);
+    // 滑鼠除錯 (可選)
+    joystickArea.addEventListener('mousedown', handleStart);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleEnd);
+
+    // ---------- 遊戲邏輯 ----------
+    function spawnBone() {
+        bones.push({
+            x: 20 + Math.random() * (canvas.width - 40),
+            y: 5,
+            size: 14,
+            speed: 1.5 + Math.random() * 2.5
+        });
+    }
+
+    // 重置 (可選重玩功能, 簡單綁定到雙擊canvas)
+    function restartGame() {
+        score = 0;
+        gameOver = false;
+        bones = [];
+        dog.x = 200;
+        scoreSpan.innerText = '0';
+    }
+    canvas.addEventListener('dblclick', restartGame);
+
+    // ---------- 更新(每幀) ----------
+    function update() {
+        if (!gameStarted || gameOver) return;
+
+        // 根據搖桿向量移動狗頭 (水平移動)
+        const moveSpeed = 5;
+        dog.x += stickVec.x * moveSpeed;
+        // 邊界限制
+        if (dog.x < dog.width/2) dog.x = dog.width/2;
+        if (dog.x > canvas.width - dog.width/2) dog.x = canvas.width - dog.width/2;
+
+        // 骨頭移動 & 碰撞
+        for (let i = bones.length - 1; i >= 0; i--) {
+            let b = bones[i];
+            b.y += b.speed;
+
+            // 碰撞 (狗頭接骨頭)
+            if (b.y + b.size > dog.y && b.y < dog.y + dog.height &&
+                b.x + b.size/2 > dog.x - dog.width/2 && b.x - b.size/2 < dog.x + dog.width/2) {
+                bones.splice(i, 1);
+                score++;
+                scoreSpan.innerText = score;
+                continue;
+            }
+
+            // 超出底部 -> 遊戲結束
+            if (b.y > canvas.height) {
+                gameOver = true;
+                return;
+            }
+        }
+
+        // 隨機生成骨頭
+        if (Math.random() < 0.02) spawnBone();
+    }
+
+    // ---------- 繪製 ----------
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 畫狗頭 (咖啡色)
+        ctx.fillStyle = '#b58b5d';
+        ctx.beginPath();
+        ctx.ellipse(dog.x, dog.y, dog.width/2, dog.height/2, 0, 0, Math.PI*2);
+        ctx.fill();
+        // 耳朵
+        ctx.fillStyle = '#8b5a2b';
+        ctx.beginPath();
+        ctx.ellipse(dog.x-14, dog.y-12, 8, 12, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(dog.x+14, dog.y-12, 8, 12, 0, 0, Math.PI*2);
+        ctx.fill();
+        // 眼睛
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(dog.x-10, dog.y-5, 4, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(dog.x+10, dog.y-5, 4, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#222';
+        ctx.beginPath();
+        ctx.arc(dog.x-12, dog.y-7, 2, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(dog.x+8, dog.y-7, 2, 0, Math.PI*2);
+        ctx.fill();
+        // 鼻子
+        ctx.fillStyle = '#5a3a1a';
+        ctx.beginPath();
+        ctx.arc(dog.x, dog.y+2, 4, 0, Math.PI*2);
+        ctx.fill();
+
+        // 畫骨頭
+        for (let b of bones) {
+            ctx.fillStyle = '#f0d8b0';
+            ctx.beginPath();
+            ctx.ellipse(b.x, b.y, b.size/2, b.size/1.5, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = '#d2a679';
+            ctx.beginPath();
+            ctx.ellipse(b.x-4, b.y-3, 3, 4, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(b.x+4, b.y-3, 3, 4, 0, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#f90';
+            ctx.font = 'bold 24px system-ui';
+            ctx.textAlign = 'center';
+            ctx.fillText('GAME OVER', 200, 200);
+            ctx.font = '16px system-ui';
+            ctx.fillText('雙擊畫面重來', 200, 260);
+        } else if (!gameStarted) {
+            // 開場動畫進行中(但畫布可先繪製靜態)
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.font = '18px system-ui';
+            ctx.fillStyle = '#f90';
+            ctx.fillText('開場動畫中...', 200, 200);
+        }
+    }
+
+    // 啟動遊戲迴圈 (開場動畫結束後 gameStarted = true)
+    setTimeout(() => {
+        gameStarted = true;
+    }, 2600); // 略大於CSS淡出時間
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+
+    // 初始生成幾個骨頭
+    for (let i=0; i<3; i++) spawnBone();
+})();
+</script>
+</body>
+</html>
